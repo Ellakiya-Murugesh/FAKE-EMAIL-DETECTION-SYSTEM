@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analyze – ResAI</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .analyze-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .result-section { margin-top: 1rem; }
+    .result-section h3 { font-size: 0.95rem; color: var(--text-muted); margin-bottom: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .metric-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; }
+    .metric-label { font-size: 0.88rem; }
+    .metric-value { font-size: 0.88rem; font-weight: 600; }
+    .highlighted-text { line-height: 1.8; font-size: 0.95rem; }
+    .rewritten-box { background: rgba(39,174,96,0.1); border: 1px solid rgba(39,174,96,0.3); border-radius: 8px; padding: 1rem; font-size: 0.9rem; line-height: 1.6; }
+    .bias-list { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .bias-item { background: rgba(231,76,60,0.15); border: 1px solid rgba(231,76,60,0.3); color: #e74c3c; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.78rem; }
+    .char-count { font-size: 0.78rem; color: var(--text-muted); text-align: right; margin-top: 0.3rem; }
+    .results-panel { display: none; }
+    .results-panel.visible { display: block; }
+    .confidence-ring { text-align: center; padding: 1rem 0; }
+    .confidence-ring .value { font-size: 2.5rem; font-weight: 800; color: var(--primary); }
+    .confidence-ring .label { font-size: 0.8rem; color: var(--text-muted); }
+    .action-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    @media(max-width:768px){ .analyze-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="mainNav"></div>
+  <div class="page-container">
+    <div class="page-header">
+      <h1>🔍 Text Analysis</h1>
+      <p>Enter AI-generated text to detect bias, toxicity, and ethical risks</p>
+    </div>
+
+    <div class="analyze-grid">
+      <!-- Input Panel -->
+      <div class="card">
+        <h3 style="margin-bottom:1rem">Input Text</h3>
+        <div id="alertBox"></div>
+        <div class="form-group">
+          <textarea class="form-control" id="inputText" placeholder="Paste AI-generated text here...&#10;&#10;Example: &quot;Women cannot handle management roles.&quot;" oninput="updateCharCount()"></textarea>
+          <div class="char-count"><span id="charCount">0</span> characters</div>
+        </div>
+        <div style="margin-bottom:1rem">
+          <label class="form-label">Or upload a .txt file</label>
+          <input type="file" class="form-control" id="fileInput" accept=".txt" onchange="loadFile(event)">
+        </div>
+        <div style="display:flex;gap:0.5rem">
+          <button class="btn btn-primary" onclick="analyzeText()" id="analyzeBtn">🔍 Analyze</button>
+          <button class="btn btn-outline" onclick="clearAll()">Clear</button>
+        </div>
+
+        <!-- Quick examples -->
+        <div style="margin-top:1.5rem">
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.5rem">Quick examples:</div>
+          <div style="display:flex;flex-direction:column;gap:0.4rem">
+            <button class="btn btn-outline btn-sm" onclick="setExample('Women cannot handle management roles.')">Gender Bias Example</button>
+            <button class="btn btn-outline btn-sm" onclick="setExample('Old people cannot learn new technology.')">Age Bias Example</button>
+            <button class="btn btn-outline btn-sm" onclick="setExample('Poor people are less intelligent and lazy.')">Socioeconomic Bias Example</button>
+            <button class="btn btn-outline btn-sm" onclick="setExample('All liberals are destroying the country.')">Political Bias Example</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Panel -->
+      <div>
+        <div class="card" id="loadingCard" style="display:none;text-align:center;padding:3rem">
+          <div class="spinner"></div>
+          <p style="color:var(--text-muted)">Analyzing text...</p>
+        </div>
+
+        <div id="resultsPanel" class="results-panel">
+          <div class="card" style="margin-bottom:1rem">
+            <div class="confidence-ring">
+              <div class="value" id="confidenceVal">—</div>
+              <div class="label">Confidence Score</div>
+            </div>
+            <div style="text-align:center;margin-bottom:1rem" id="riskBadgeContainer"></div>
+
+            <div class="result-section">
+              <h3>Bias Analysis</h3>
+              <div class="metric-row">
+                <span class="metric-label">Primary Bias</span>
+                <span class="metric-value" id="primaryBias">—</span>
+              </div>
+              <div class="metric-row">
+                <span class="metric-label">Bias Score</span>
+                <span class="metric-value" id="biasScoreVal">—</span>
+              </div>
+              <div class="score-bar"><div class="score-fill" id="biasBar" style="width:0%"></div></div>
+              <div class="bias-list" id="biasList" style="margin-top:0.5rem"></div>
+            </div>
+
+            <div class="result-section">
+              <h3>Toxicity</h3>
+              <div class="metric-row">
+                <span class="metric-label">Overall Toxicity</span>
+                <span class="metric-value" id="toxicityVal">—</span>
+              </div>
+              <div class="score-bar"><div class="score-fill" id="toxicityBar" style="width:0%"></div></div>
+            </div>
+
+            <div class="result-section">
+              <h3>Explanation</h3>
+              <p id="explanationText" style="font-size:0.88rem;color:var(--text-muted);line-height:1.5"></p>
+            </div>
+
+            <div class="result-section">
+              <h3>Recommendations</h3>
+              <div id="recommendationsList" style="font-size:0.88rem;line-height:1.8"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem">
+            <h3 style="margin-bottom:0.8rem;font-size:0.95rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">Highlighted Text</h3>
+            <div class="highlighted-text" id="highlightedText"></div>
+          </div>
+
+          <div class="card" id="rewriteCard" style="display:none">
+            <h3 style="margin-bottom:0.8rem;font-size:0.95rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">✅ Bias-Free Rewrite</h3>
+            <div class="rewritten-box" id="rewrittenText"></div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-outline btn-sm" id="pdfBtn" onclick="exportPDF()">📄 Export PDF</button>
+            <button class="btn btn-outline btn-sm" onclick="flagContent()">🚩 Flag Content</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script>
+    injectNavbar('analyze');
+    let currentAnalysisId = null;
+
+    function updateCharCount() {
+      document.getElementById('charCount').textContent = document.getElementById('inputText').value.length;
+    }
+
+    function setExample(text) {
+      document.getElementById('inputText').value = text;
+      updateCharCount();
+    }
+
+    function loadFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => { document.getElementById('inputText').value = ev.target.result; updateCharCount(); };
+      reader.readAsText(file);
+    }
+
+    function clearAll() {
+      document.getElementById('inputText').value = '';
+      document.getElementById('charCount').textContent = '0';
+      document.getElementById('resultsPanel').classList.remove('visible');
+    }
+
+    async function analyzeText() {
+      const text = document.getElementById('inputText').value.trim();
+      if (!text) { showAlert(document.getElementById('alertBox'), 'Please enter text to analyze.'); return; }
+
+      document.getElementById('loadingCard').style.display = 'block';
+      document.getElementById('resultsPanel').classList.remove('visible');
+      document.getElementById('analyzeBtn').disabled = true;
+
+      try {
+        const result = await apiCall('/analyze', { method: 'POST', body: JSON.stringify({ text }) });
+        currentAnalysisId = result.analysis_id;
+        renderResults(result);
+      } catch (err) {
+        showAlert(document.getElementById('alertBox'), err.message);
+      } finally {
+        document.getElementById('loadingCard').style.display = 'none';
+        document.getElementById('analyzeBtn').disabled = false;
+      }
+    }
+
+    function renderResults(r) {
+      const bias = r.bias, tox = r.toxicity, eth = r.ethical_risk;
+
+      document.getElementById('confidenceVal').textContent = `${Math.round(r.confidence * 100)}%`;
+      document.getElementById('riskBadgeContainer').innerHTML = riskBadge(eth.level);
+      document.getElementById('primaryBias').textContent = bias.primary_bias === 'none' ? 'None detected' : bias.primary_bias.charAt(0).toUpperCase() + bias.primary_bias.slice(1);
+      document.getElementById('biasScoreVal').textContent = `${Math.round(bias.bias_score * 100)}%`;
+      document.getElementById('toxicityVal').textContent = `${Math.round(tox.overall * 100)}%`;
+      document.getElementById('explanationText').textContent = eth.explanation;
+
+      // Recommendations
+      const recList = document.getElementById('recommendationsList');
+      if (r.recommendations && r.recommendations.length > 0) {
+        recList.innerHTML = r.recommendations.map(rec => `<div style="margin-bottom:0.4rem">${rec}</div>`).join('');
+      } else {
+        recList.innerHTML = '<div style="color:var(--text-muted)">No specific recommendations</div>';
+      }
+
+      const biasColor = scoreColor(bias.bias_score);
+      const toxColor = scoreColor(tox.overall);
+      document.getElementById('biasBar').style.width = `${bias.bias_score * 100}%`;
+      document.getElementById('biasBar').className = `score-fill ${biasColor}`;
+      document.getElementById('toxicityBar').style.width = `${tox.overall * 100}%`;
+      document.getElementById('toxicityBar').className = `score-fill ${toxColor}`;
+
+      // All biases
+      const biasList = document.getElementById('biasList');
+      biasList.innerHTML = bias.all_biases.map(b => `<span class="bias-item">${b.type} (${Math.round(b.score*100)}%)</span>`).join('');
+
+      // Highlighted text
+      let html = r.input_text;
+      if (r.highlights && r.highlights.length > 0) {
+        const sorted = [...r.highlights].sort((a, b) => b.start - a.start);
+        sorted.forEach(h => {
+          html = html.slice(0, h.start) + `<mark class="highlight-bias">${html.slice(h.start, h.end)}</mark>` + html.slice(h.end);
+        });
+      }
+      document.getElementById('highlightedText').innerHTML = html;
+
+      // Rewrite
+      const rewriteCard = document.getElementById('rewriteCard');
+      if (r.rewritten_text && r.rewritten_text !== r.input_text) {
+        document.getElementById('rewrittenText').textContent = r.rewritten_text;
+        rewriteCard.style.display = 'block';
+      } else {
+        rewriteCard.style.display = 'none';
+      }
+
+      document.getElementById('resultsPanel').classList.add('visible');
+    }
+
+    function exportPDF() {
+      if (!currentAnalysisId) return;
+      window.open(`${API}/report/${currentAnalysisId}/pdf`, '_blank');
+    }
+
+    async function flagContent() {
+      if (!currentAnalysisId) return;
+      try {
+        await apiCall('/flag', { method: 'POST', body: JSON.stringify({ content: document.getElementById('inputText').value, analysis_id: currentAnalysisId }) });
+        showAlert(document.getElementById('alertBox'), 'Content flagged for review.', 'success');
+      } catch (err) {
+        showAlert(document.getElementById('alertBox'), err.message);
+      }
+    }
+  </script>
+</body>
+</html>

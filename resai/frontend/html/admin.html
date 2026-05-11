@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel – ResAI</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media(max-width:768px){ .admin-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="mainNav"></div>
+  <div class="page-container">
+    <div class="page-header">
+      <h1>⚙️ Admin Panel</h1>
+      <p>Platform overview and content moderation</p>
+    </div>
+
+    <div id="accessDenied" style="display:none" class="card" style="text-align:center;padding:3rem">
+      <p style="color:var(--danger);font-size:1.1rem">🚫 Access Denied</p>
+      <p style="color:var(--text-muted);margin-top:0.5rem">Admin privileges required.</p>
+    </div>
+
+    <div id="adminContent">
+      <div class="stats-row grid-4" style="margin-bottom:1.5rem" id="overviewStats">
+        <div class="card stat-card"><div class="stat-value" id="statUsers">—</div><div class="stat-label">Total Users</div></div>
+        <div class="card stat-card"><div class="stat-value" id="statAnalyses">—</div><div class="stat-label">Total Analyses</div></div>
+        <div class="card stat-card"><div class="stat-value" id="statPending">—</div><div class="stat-label">Pending Reports</div></div>
+        <div class="card stat-card"><div class="stat-value" id="statHighRisk">—</div><div class="stat-label">High Risk Items</div></div>
+      </div>
+
+      <div class="admin-grid">
+        <div class="card">
+          <h3 style="margin-bottom:1rem">Flagged Reports</h3>
+          <div id="adminReports"><div class="spinner"></div></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:1rem">Registered Users</h3>
+          <div id="adminUsers"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script>
+    injectNavbar('');
+
+    async function loadAdmin() {
+      const user = auth.getUser();
+      if (!auth.isLoggedIn() || !user?.is_admin) {
+        document.getElementById('accessDenied').style.display = 'block';
+        document.getElementById('adminContent').style.display = 'none';
+        return;
+      }
+
+      try {
+        const [overview, reports, users] = await Promise.all([
+          apiCall('/admin/overview'),
+          apiCall('/admin/reports'),
+          apiCall('/admin/users')
+        ]);
+
+        document.getElementById('statUsers').textContent = overview.total_users;
+        document.getElementById('statAnalyses').textContent = overview.total_analyses;
+        document.getElementById('statPending').textContent = overview.pending_reports;
+        document.getElementById('statHighRisk').textContent = overview.high_risk;
+
+        renderReports(reports);
+        renderUsers(users);
+      } catch (err) {
+        document.getElementById('adminReports').innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+      }
+    }
+
+    function renderReports(reports) {
+      const c = document.getElementById('adminReports');
+      if (!reports.length) { c.innerHTML = '<p style="color:var(--text-muted)">No reports.</p>'; return; }
+      c.innerHTML = `<table class="table">
+        <thead><tr><th>Content</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>${reports.map(r => `
+          <tr>
+            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.flagged_content}</td>
+            <td><span class="badge badge-${r.status === 'pending' ? 'medium' : 'low'}">${r.status}</span></td>
+            <td>
+              <button class="btn btn-sm btn-outline" onclick="updateReport(${r.id},'reviewed')">✓</button>
+              <button class="btn btn-sm btn-outline" onclick="updateReport(${r.id},'dismissed')">✗</button>
+            </td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    function renderUsers(users) {
+      const c = document.getElementById('adminUsers');
+      if (!users.length) { c.innerHTML = '<p style="color:var(--text-muted)">No users.</p>'; return; }
+      c.innerHTML = `<table class="table">
+        <thead><tr><th>Username</th><th>Email</th><th>Role</th></tr></thead>
+        <tbody>${users.map(u => `
+          <tr>
+            <td>${u.username}</td>
+            <td style="font-size:0.8rem;color:var(--text-muted)">${u.email}</td>
+            <td><span class="badge ${u.is_admin ? 'badge-high' : 'badge-low'}">${u.is_admin ? 'Admin' : 'User'}</span></td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    async function updateReport(id, status) {
+      try {
+        await apiCall(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+        loadAdmin();
+      } catch (err) { console.error(err); }
+    }
+
+    loadAdmin();
+  </script>
+</body>
+</html>

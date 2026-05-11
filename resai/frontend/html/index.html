@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ResAI – AI Bias & Ethics Detection</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .hero { text-align: center; padding: 5rem 1rem 3rem; }
+    .hero h1 { font-size: 3rem; font-weight: 800; background: linear-gradient(135deg, #6c63ff, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p { font-size: 1.15rem; color: var(--text-muted); max-width: 600px; margin: 1rem auto 2rem; }
+    .hero-btns { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; padding: 3rem 0; }
+    .feature-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; text-align: center; transition: transform 0.2s, border-color 0.2s; }
+    .feature-card:hover { transform: translateY(-4px); border-color: var(--primary); }
+    .feature-icon { font-size: 2.5rem; margin-bottom: 0.8rem; }
+    .feature-card h3 { font-size: 1rem; margin-bottom: 0.4rem; }
+    .feature-card p { font-size: 0.85rem; color: var(--text-muted); }
+    .bias-types { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; padding: 2rem 0; }
+    .bias-tag { background: rgba(108,99,255,0.15); border: 1px solid rgba(108,99,255,0.3); color: var(--primary); padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.85rem; }
+    .section-title { text-align: center; font-size: 1.6rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .section-sub { text-align: center; color: var(--text-muted); margin-bottom: 2rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div id="mainNav"></div>
+
+  <div class="page-container">
+    <section class="hero">
+      <h1>Detect AI Bias & Ethical Risks</h1>
+      <p>Analyze AI-generated text for bias, toxicity, and ethical concerns. Get explainable results and bias-free rewrites instantly.</p>
+      <div class="hero-btns">
+        <a href="/analyze.html" class="btn btn-primary">🔍 Analyze Text</a>
+        <a href="/email.html" class="btn btn-primary">📧 Scan Email</a>
+        <a href="/about.html" class="btn btn-outline">Learn More</a>
+      </div>
+    </section>
+
+    <div class="features">
+      <div class="feature-card">
+        <div class="feature-icon">⚖️</div>
+        <h3>Bias Detection</h3>
+        <p>Identifies 8 types of bias including gender, racial, religious, and age bias.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">☣️</div>
+        <h3>Toxicity Analysis</h3>
+        <p>Detects hate speech, offensive language, and manipulative content.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📧</div>
+        <h3>Email & Spam Scanner</h3>
+        <p>Detect spam, phishing attempts, and fake emails with AI-powered analysis.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎯</div>
+        <h3>Phishing Detection</h3>
+        <p>Identify credential theft attempts, malicious links, and email spoofing.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📰</div>
+        <h3>Fake News Detection</h3>
+        <p>Spot misinformation, sensational claims, and unverified sources.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🧠</div>
+        <h3>Ethical Risk Score</h3>
+        <p>Rates content as Low, Medium, or High risk with detailed explanations.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">✍️</div>
+        <h3>Bias-Free Rewriter</h3>
+        <p>Automatically rewrites harmful text into inclusive, neutral language.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>Analytics Dashboard</h3>
+        <p>Visualize bias trends, toxicity scores, and risk levels over time.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📄</div>
+        <h3>PDF Reports</h3>
+        <p>Export detailed analysis reports for documentation and review.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title">Bias Types Detected</h2>
+    <p class="section-sub">Our system identifies the following categories of bias in AI-generated content</p>
+    <div class="bias-types">
+      <span class="bias-tag">Gender Bias</span>
+      <span class="bias-tag">Racial Bias</span>
+      <span class="bias-tag">Religious Bias</span>
+      <span class="bias-tag">Cultural Bias</span>
+      <span class="bias-tag">Political Bias</span>
+      <span class="bias-tag">Age Bias</span>
+      <span class="bias-tag">Socioeconomic Bias</span>
+      <span class="bias-tag">Language Bias</span>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script>injectNavbar('home');</script>
+</body>
+</html>

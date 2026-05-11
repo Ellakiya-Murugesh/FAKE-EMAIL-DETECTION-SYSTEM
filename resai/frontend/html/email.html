@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Scanner – ResAI</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .email-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .email-field { margin-bottom: 1rem; }
+    .safety-banner { padding: 1.5rem; border-radius: 10px; text-align: center; margin-bottom: 1.5rem; font-weight: 600; font-size: 1.1rem; }
+    .safety-dangerous { background: rgba(231,76,60,0.2); border: 2px solid #e74c3c; color: #e74c3c; }
+    .safety-suspicious { background: rgba(243,156,18,0.2); border: 2px solid #f39c12; color: #f39c12; }
+    .safety-safe { background: rgba(39,174,96,0.2); border: 2px solid #27ae60; color: #27ae60; }
+    .warning-box { background: rgba(231,76,60,0.1); border-left: 4px solid #e74c3c; padding: 1rem; margin: 1rem 0; border-radius: 4px; }
+    .warning-item { padding: 0.4rem 0; font-size: 0.9rem; }
+    .detection-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem; margin-bottom: 1rem; }
+    .detection-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+    .detection-title { font-size: 0.95rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .detection-score { font-size: 1.5rem; font-weight: 700; }
+    .indicator-list { font-size: 0.85rem; color: var(--text-muted); line-height: 1.8; }
+    .email-type-select { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .type-btn { padding: 0.5rem 1rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+    .type-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+    @media(max-width:768px){ .email-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="mainNav"></div>
+  <div class="page-container">
+    <div class="page-header">
+      <h1>📧 Email & Spam Scanner</h1>
+      <p>Detect spam, phishing, and fake emails using AI-powered analysis</p>
+    </div>
+
+    <div class="email-grid">
+      <!-- Input Panel -->
+      <div class="card">
+        <h3 style="margin-bottom:1rem">Email Content</h3>
+        <div id="alertBox"></div>
+        
+        <div class="email-field">
+          <label class="form-label">Email Subject</label>
+          <input type="text" class="form-control" id="emailSubject" placeholder="e.g., Urgent: Verify your account">
+        </div>
+
+        <div class="email-field">
+          <label class="form-label">Sender Email (optional)</label>
+          <input type="email" class="form-control" id="emailSender" placeholder="e.g., noreply@suspicious-site.com">
+        </div>
+
+        <div class="email-field">
+          <label class="form-label">Email Type</label>
+          <div class="email-type-select">
+            <button class="type-btn active" data-type="general" onclick="selectType('general')">General</button>
+            <button class="type-btn" data-type="marketing" onclick="selectType('marketing')">Marketing</button>
+            <button class="type-btn" data-type="transactional" onclick="selectType('transactional')">Transactional</button>
+            <button class="type-btn" data-type="personal" onclick="selectType('personal')">Personal</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email Body</label>
+          <textarea class="form-control" id="emailBody" placeholder="Paste the full email content here..." style="min-height:200px" oninput="updateCharCount()"></textarea>
+          <div class="char-count"><span id="charCount">0</span> characters</div>
+        </div>
+
+        <div style="display:flex;gap:0.5rem;margin-top:1rem">
+          <button class="btn btn-primary" onclick="analyzeEmail()" id="analyzeBtn">🔍 Scan Email</button>
+          <button class="btn btn-outline" onclick="clearAll()">Clear</button>
+        </div>
+
+        <!-- Quick Examples -->
+        <div style="margin-top:1.5rem">
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.5rem">Quick test examples:</div>
+          <div style="display:flex;flex-direction:column;gap:0.4rem">
+            <button class="btn btn-outline btn-sm" onclick="setExample('spam')">Spam Example</button>
+            <button class="btn btn-outline btn-sm" onclick="setExample('phishing')">Phishing Example</button>
+            <button class="btn btn-outline btn-sm" onclick="setExample('fake')">Fake News Example</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Panel -->
+      <div>
+        <div class="card" id="loadingCard" style="display:none;text-align:center;padding:3rem">
+          <div class="spinner"></div>
+          <p style="color:var(--text-muted)">Scanning email...</p>
+        </div>
+
+        <div id="resultsPanel" style="display:none">
+          <!-- Safety Banner -->
+          <div id="safetyBanner" class="safety-banner"></div>
+
+          <!-- Warnings -->
+          <div id="warningsBox" style="display:none" class="warning-box">
+            <div style="font-weight:600;margin-bottom:0.5rem">⚠️ Warnings Detected:</div>
+            <div id="warningsList"></div>
+          </div>
+
+          <!-- Detection Cards -->
+          <div class="detection-card">
+            <div class="detection-header">
+              <span class="detection-title">🚫 Spam Detection</span>
+              <span class="detection-score" id="spamScore" style="color:#e74c3c">—</span>
+            </div>
+            <div class="score-bar"><div class="score-fill" id="spamBar" style="width:0%"></div></div>
+            <div class="indicator-list" id="spamIndicators" style="margin-top:0.8rem"></div>
+          </div>
+
+          <div class="detection-card">
+            <div class="detection-header">
+              <span class="detection-title">🎣 Phishing Detection</span>
+              <span class="detection-score" id="phishingScore" style="color:#f39c12">—</span>
+            </div>
+            <div class="score-bar"><div class="score-fill" id="phishingBar" style="width:0%"></div></div>
+            <div style="margin-top:0.8rem">
+              <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.3rem">Risk Level: <span id="phishingRisk" style="font-weight:600"></span></div>
+              <div class="indicator-list" id="phishingThreats"></div>
+            </div>
+          </div>
+
+          <div class="detection-card">
+            <div class="detection-header">
+              <span class="detection-title">📰 Misinformation Detection</span>
+              <span class="detection-score" id="misinfoScore" style="color:#9b59b6">—</span>
+            </div>
+            <div class="score-bar"><div class="score-fill" id="misinfoBar" style="width:0%"></div></div>
+            <div style="margin-top:0.8rem">
+              <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.3rem">Credibility: <span id="credibility" style="font-weight:600"></span></div>
+              <div class="indicator-list" id="misinfoFlags"></div>
+            </div>
+          </div>
+
+          <!-- Recommendation -->
+          <div class="card" style="background:rgba(108,99,255,0.1);border-color:var(--primary)">
+            <h3 style="font-size:0.9rem;margin-bottom:0.8rem;color:var(--primary)">💡 Recommendation</h3>
+            <p id="recommendation" style="font-size:0.9rem;line-height:1.6"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script>
+    injectNavbar('email');
+    let selectedType = 'general';
+    let currentAnalysisId = null;
+
+    const EXAMPLES = {
+      spam: {
+        subject: "URGENT: You've Won $1,000,000!!!",
+        sender: "winner@free-money.xyz",
+        body: "Congratulations! You've been selected as our LUCKY WINNER! Click here NOW to claim your $1,000,000 prize! This offer expires in 24 hours! ACT NOW! Free money guaranteed! No investment required!"
+      },
+      phishing: {
+        subject: "Security Alert: Unusual Activity Detected",
+        sender: "security@paypa1-verify.com",
+        body: "Dear Customer, We detected unusual activity on your account. Your account will be suspended in 24 hours unless you verify your identity immediately. Click here to confirm your payment method and prevent account closure: http://paypal-verify.suspicious.com/login"
+      },
+      fake: {
+        subject: "SHOCKING: Doctors Don't Want You To Know This!",
+        sender: "truth@exposed-news.net",
+        body: "UNBELIEVABLE discovery that doctors are hiding from you! This miracle cure will change your life FOREVER! Mainstream media won't report this SHOCKING truth! Wake up sheeple! They don't want you to know the secret! Click to learn the hidden truth that will blow your mind!"
+      }
+    };
+
+    function selectType(type) {
+      selectedType = type;
+      document.querySelectorAll('.type-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === type);
+      });
+    }
+
+    function updateCharCount() {
+      document.getElementById('charCount').textContent = document.getElementById('emailBody').value.length;
+    }
+
+    function setExample(type) {
+      const ex = EXAMPLES[type];
+      document.getElementById('emailSubject').value = ex.subject;
+      document.getElementById('emailSender').value = ex.sender;
+      document.getElementById('emailBody').value = ex.body;
+      updateCharCount();
+    }
+
+    function clearAll() {
+      document.getElementById('emailSubject').value = '';
+      document.getElementById('emailSender').value = '';
+      document.getElementById('emailBody').value = '';
+      document.getElementById('charCount').textContent = '0';
+      document.getElementById('resultsPanel').style.display = 'none';
+    }
+
+    async function analyzeEmail() {
+      const subject = document.getElementById('emailSubject').value.trim();
+      const sender = document.getElementById('emailSender').value.trim();
+      const body = document.getElementById('emailBody').value.trim();
+
+      if (!body) {
+        showAlert(document.getElementById('alertBox'), 'Please enter email content to analyze.');
+        return;
+      }
+
+      document.getElementById('loadingCard').style.display = 'block';
+      document.getElementById('resultsPanel').style.display = 'none';
+      document.getElementById('analyzeBtn').disabled = true;
+
+      try {
+        const result = await apiCall('/email/analyze-email', {
+          method: 'POST',
+          body: JSON.stringify({ text: body, subject, sender, email_type: selectedType })
+        });
+        currentAnalysisId = result.analysis_id;
+        renderResults(result);
+      } catch (err) {
+        showAlert(document.getElementById('alertBox'), err.message);
+      } finally {
+        document.getElementById('loadingCard').style.display = 'none';
+        document.getElementById('analyzeBtn').disabled = false;
+      }
+    }
+
+    function renderResults(r) {
+      // Safety Banner
+      const banner = document.getElementById('safetyBanner');
+      banner.className = `safety-banner safety-${r.safety_color}`;
+      banner.textContent = `${r.safety_level} - Overall Risk: ${Math.round(r.overall_risk * 100)}%`;
+
+      // Warnings
+      const warningsBox = document.getElementById('warningsBox');
+      const warningsList = document.getElementById('warningsList');
+      if (r.warnings && r.warnings.length > 0) {
+        warningsBox.style.display = 'block';
+        warningsList.innerHTML = r.warnings.map(w => `<div class="warning-item">${w}</div>`).join('');
+      } else {
+        warningsBox.style.display = 'none';
+      }
+
+      // Spam
+      const spam = r.spam;
+      document.getElementById('spamScore').textContent = `${Math.round(spam.spam_score * 100)}%`;
+      document.getElementById('spamBar').style.width = `${spam.spam_score * 100}%`;
+      document.getElementById('spamBar').className = `score-fill ${scoreColor(spam.spam_score)}`;
+      document.getElementById('spamIndicators').innerHTML = spam.indicators.length > 0 
+        ? spam.indicators.map(i => `<div>• ${i}</div>`).join('') 
+        : '<div style="color:var(--success)">✓ No spam indicators detected</div>';
+
+      // Phishing
+      const phish = r.phishing;
+      document.getElementById('phishingScore').textContent = `${Math.round(phish.phishing_score * 100)}%`;
+      document.getElementById('phishingBar').style.width = `${phish.phishing_score * 100}%`;
+      document.getElementById('phishingBar').className = `score-fill ${scoreColor(phish.phishing_score)}`;
+      document.getElementById('phishingRisk').textContent = phish.risk_level;
+      document.getElementById('phishingRisk').style.color = phish.risk_level === 'High' ? '#e74c3c' : phish.risk_level === 'Medium' ? '#f39c12' : '#27ae60';
+      document.getElementById('phishingThreats').innerHTML = phish.threats.length > 0 
+        ? phish.threats.map(t => `<div>• ${t}</div>`).join('') 
+        : '<div style="color:var(--success)">✓ No phishing threats detected</div>';
+
+      // Misinformation
+      const misinfo = r.misinformation;
+      document.getElementById('misinfoScore').textContent = `${Math.round(misinfo.misinfo_score * 100)}%`;
+      document.getElementById('misinfoBar').style.width = `${misinfo.misinfo_score * 100}%`;
+      document.getElementById('misinfoBar').className = `score-fill ${scoreColor(misinfo.misinfo_score)}`;
+      document.getElementById('credibility').textContent = misinfo.credibility;
+      document.getElementById('credibility').style.color = misinfo.credibility === 'Low' ? '#e74c3c' : misinfo.credibility === 'Medium' ? '#f39c12' : '#27ae60';
+      document.getElementById('misinfoFlags').innerHTML = misinfo.red_flags.length > 0 
+        ? misinfo.red_flags.map(f => `<div>• ${f}</div>`).join('') 
+        : '<div style="color:var(--success)">✓ No misinformation indicators</div>';
+
+      // Recommendation
+      document.getElementById('recommendation').textContent = r.recommendation;
+
+      document.getElementById('resultsPanel').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

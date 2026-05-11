@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports – ResAI</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .report-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 0.8rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .report-text { flex: 1; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status-badge { padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+    .status-pending { background: rgba(243,156,18,0.2); color: #f39c12; }
+    .status-reviewed { background: rgba(39,174,96,0.2); color: #27ae60; }
+    .status-dismissed { background: rgba(136,136,170,0.2); color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div id="mainNav"></div>
+  <div class="page-container">
+    <div class="page-header">
+      <h1>🚩 Reports</h1>
+      <p>Flagged content submitted for review</p>
+    </div>
+
+    <div id="alertBox"></div>
+
+    <div id="loginPrompt" style="display:none" class="card" style="text-align:center;padding:2rem">
+      <p style="color:var(--text-muted);margin-bottom:1rem">Login to view reports</p>
+      <a href="/login.html" class="btn btn-primary">Login</a>
+    </div>
+
+    <div id="reportsList"><div class="spinner"></div></div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script>
+    injectNavbar('reports');
+
+    async function loadReports() {
+      if (!auth.isLoggedIn()) {
+        document.getElementById('loginPrompt').style.display = 'block';
+        document.getElementById('reportsList').innerHTML = '';
+        return;
+      }
+
+      const user = auth.getUser();
+      const endpoint = user.is_admin ? '/admin/reports' : '/history';
+
+      try {
+        const data = await apiCall(endpoint);
+        renderReports(data, user.is_admin);
+      } catch (err) {
+        document.getElementById('reportsList').innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+      }
+    }
+
+    function renderReports(data, isAdmin) {
+      const container = document.getElementById('reportsList');
+      if (!data.length) {
+        container.innerHTML = '<div class="card" style="text-align:center;padding:2rem;color:var(--text-muted)">No reports found.</div>';
+        return;
+      }
+
+      if (isAdmin) {
+        container.innerHTML = data.map(r => `
+          <div class="report-card">
+            <div class="report-text">${r.flagged_content}</div>
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-shrink:0">
+              <span class="status-badge status-${r.status}">${r.status}</span>
+              <button class="btn btn-sm btn-outline" onclick="updateStatus(${r.id}, 'reviewed')">✓ Review</button>
+              <button class="btn btn-sm btn-outline" onclick="updateStatus(${r.id}, 'dismissed')">✗ Dismiss</button>
+            </div>
+          </div>`).join('');
+      } else {
+        container.innerHTML = data.map(r => `
+          <div class="report-card">
+            <div>
+              <div class="report-text">${r.input_text}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.2rem">${new Date(r.timestamp).toLocaleString()}</div>
+            </div>
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-shrink:0">
+              ${riskBadge(r.ethical_risk)}
+              <a href="${API}/report/${r.id}/pdf" target="_blank" class="btn btn-sm btn-outline">📄 PDF</a>
+            </div>
+          </div>`).join('');
+      }
+    }
+
+    async function updateStatus(id, status) {
+      try {
+        await apiCall(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+        loadReports();
+      } catch (err) {
+        showAlert(document.getElementById('alertBox'), err.message);
+      }
+    }
+
+    loadReports();
+  </script>
+</body>
+</html>
